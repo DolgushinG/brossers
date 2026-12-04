@@ -16,7 +16,7 @@
 :root{
   --bg:#171b22; --bg2:#1e242e; --bg3:#262e3a; --line:#2e3744;
   --txt:#e6e9ef; --dim:#8b95a5; --dim2:#5c6674;
-  --accent:#4da3ff; --green:#3ecf6a; --amber:#f5a623; --red:#ff5b6a; --blue:#4da3ff;
+  --accent:#4da3ff; --green:#3ecf6a; --amber:#f5a623; --red:#ff5b6a; --blue:#4da3ff; --pink:#ff6fb5;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;overscroll-behavior:none}
@@ -239,6 +239,21 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
 .card .side{display:flex;align-items:center;gap:8px;margin-top:6px}
 .card .time{color:var(--dim);font-size:11.5px}
 .note{color:var(--dim2);font-size:11px;margin-top:12px;line-height:1.5}
+
+/* ---- palilka (scout) ---- */
+.pal{margin-top:5px;font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pal .tag{color:var(--pink);font-weight:600;display:inline-flex;align-items:center}
+.pal .tag .eye{display:inline-flex;margin-right:2px}
+.eye-svg{width:16px;height:16px;vertical-align:-2px}
+.pal button{border:none;background:transparent;padding:1px 4px;font-size:12px;cursor:pointer}
+.pal .add{color:var(--pink);border-bottom:1px dotted var(--pink);padding:1px 0;font-weight:600}
+.pal .add:hover{color:var(--txt);border-color:var(--txt)}
+.pal .who{color:var(--pink);font-weight:700}
+.pal .who:hover{color:var(--txt)}
+.pal .clr{color:var(--dim2);font-size:11px}
+.pal .clr:hover{color:var(--red)}
+.marker .peye{color:var(--pink);display:inline-flex;margin-right:3px}
+.marker .peye .eye-svg{width:14px;height:14px}
 
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
@@ -493,6 +508,7 @@ const MAP_W = 3072, MAP_H = 4096;
 
 const LS_STATE = 'l2gamma.rb.state.v1';
 const LS_SET   = 'l2gamma.rb.settings.v1';
+const LS_PAL   = 'l2gamma.rb.pal.v1';
 const LS_LOG_PEND = 'l2gamma.rb.logPending.v1';
 const LS_LOG_SRV  = 'l2gamma.rb.logServer.v1';
 
@@ -848,6 +864,7 @@ function favBtn(b){
 }
 
 let state = loadJSON(LS_STATE, {});
+let pal = loadJSON(LS_PAL, {});
 let settings = Object.assign({ sound:true, preWarn:0, actor:'', logOn:true }, loadJSON(LS_SET, {}));
 settings.ui = Object.assign({ q:'', lo:'', hi:'', charLv:'', spread:7, status:'all', sort:'level' }, settings.ui || {});
 settings.fav = settings.fav || [];
@@ -858,6 +875,25 @@ let currentDetailId = null;
 function loadJSON(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
 function save(){ try{ localStorage.setItem(LS_STATE, JSON.stringify(state)); }catch(e){} }
 function saveSet(){ try{ localStorage.setItem(LS_SET, JSON.stringify(settings)); }catch(e){} }
+function savePal(){ try{ localStorage.setItem(LS_PAL, JSON.stringify(pal)); }catch(e){} }
+const EYE_ICON = `<svg class="eye-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+function palHTML(id){
+  const who = pal[id];
+  if (who) return `<div class="pal"><span class="tag"><span class="eye">${EYE_ICON}</span> палилка:</span><button class="who" onclick="setPal('${id}')" title="Сменить, у кого есть палилка">${esc(who)}</button><button class="clr" onclick="clearPal('${id}')" title="Убрать палилку">✕</button></div>`;
+  return `<div class="pal"><span class="tag"><span class="eye">${EYE_ICON}</span> палилка:</span><button class="add" onclick="setPal('${id}')" title="Отметить, кто может посмотреть босса">нет</button></div>`;
+}
+function setPal(id){
+  unlockAudio();
+  const b = bossById(id) || { n:id };
+  const name = (prompt(`У кого есть палилка на «${b.n}»? (имя / аккаунт)`, pal[id] || '') || '').trim();
+  if (!name) return;
+  pal[id] = name;
+  savePal(); renderAll();
+}
+function clearPal(id){
+  delete pal[id];
+  savePal(); renderAll();
+}
 
 /* ---------- UI state persistence ---------- */
 const UI_IDS = ['q','lo','hi','charLv','spread','status','sort'];
@@ -1809,6 +1845,7 @@ function cardHTML(b){
     <div class="row1">${favBtn(b)}<span class="name">${esc(b.n)}</span><span class="badge ${meta.badge}">${meta.txt}</span>${ cardThumbHTML(b) }</div>
     <div class="loc">${esc(b.l||'')} · ур. ${b.lv}</div>
     <div class="resp">респ: ${respLabel(b)}</div>
+    ${ palHTML(b.i) }
     ${ respawnEstimateHTML(b) }
     ${ timer }
     ${ chkLine }
@@ -1897,7 +1934,10 @@ function renderMap(){
     const txt = stale ? 'проверь — респ давно, отметка не обновлялась' : STATUS_META[st].txt;
     const timer = s ? `<span class="mt">${mapTimerText(b, s, Date.now())}</span>` : '';
     const icon = s ? '💀' : '';
-    return `<div class="marker m-${cls}" data-id="${b.i}" title="${esc(b.n + ' (' + b.lv + ' ур.) · ' + txt)}" style="left:${(b.x/MAP_W*100).toFixed(4)}%;top:${(b.y/MAP_H*100).toFixed(4)}%">${icon}<span class="mlabel"><span class="mn">${esc(b.n)} · ур. ${b.lv}</span>${timer}</span></div>`;
+    const hasPal = !!pal[b.i];
+    const palEye = hasPal ? `<span class="peye" title="Палилка: ${esc(pal[b.i])}">${EYE_ICON}</span>` : '';
+    const palTitle = hasPal ? ` · 👁 палилка: ${pal[b.i]}` : '';
+    return `<div class="marker m-${cls}" data-id="${b.i}" title="${esc(b.n + ' (' + b.lv + ' ур.) · ' + txt + palTitle)}" style="left:${(b.x/MAP_W*100).toFixed(4)}%;top:${(b.y/MAP_H*100).toFixed(4)}%">${icon}<span class="mlabel">${palEye}<span class="mn">${esc(b.n)} · ур. ${b.lv}</span>${timer}</span></div>`;
   }).join('');
 }
 
@@ -1937,6 +1977,7 @@ function detailHTML(b){
     ${ bossImgHTML(b) }
     <div class="loc">${esc(b.l||'')} · ур. ${b.lv}</div>
     <div class="resp">респ: ${respLabel(b)}</div>
+    ${ palHTML(b.i) }
     ${ bossInfoHTML(b) }
     ${ respawnEstimateHTML(b) }
     ${ timer }
@@ -2019,7 +2060,7 @@ function resetAll(){
   logEvent('resetAll', null, n + ' отмет.');
 }
 function saveState(){
-  const payload = { app:'l2gamma-rb', v:1, exported: Date.now(), state, settings };
+  const payload = { app:'l2gamma-rb', v:1, exported: Date.now(), state, pal, settings };
   const blob = new Blob([JSON.stringify(payload)], { type:'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -2044,13 +2085,14 @@ function onFilePicked(e){
       const n = Object.keys(st).length;
       if (!confirm(`Загрузить ${n} отметок? Текущие отметки будут заменены.`)) return;
       state = st;
+      pal = (data && data.pal) || {};
       if (data && data.settings) settings = Object.assign({}, settings, data.settings);
       settings.ui = Object.assign({}, settings.ui || {});
       Object.keys(state).forEach(id => {
         const s = state[id];
         if (s && typeof s === 'object'){ s.u = nextU(id); markDirty(id); }
       });
-      save(); saveSet(); applySettingsToUI(); restoreMapView();
+      save(); savePal(); saveSet(); applySettingsToUI(); restoreMapView();
       if (settings.detail && bossById(settings.detail)) showDetail(settings.detail); else hideDetail();
       renderAll();
       logEvent('import', null, n + ' отмет.');
