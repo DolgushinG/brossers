@@ -524,6 +524,7 @@ const SYNC = {
   table: 'rb_kills',
   logTable: 'rb_log',
   presenceTable: 'rb_presence',
+  palTable: 'rb_pal',
   pollMs: 15000
 };
 
@@ -889,10 +890,12 @@ function setPal(id){
   if (!name) return;
   pal[id] = name;
   savePal(); renderAll();
+  markPalDirty(id);
 }
 function clearPal(id){
   delete pal[id];
   savePal(); renderAll();
+  markPalDirty(id);
 }
 
 /* ---------- UI state persistence ---------- */
@@ -917,6 +920,11 @@ function persistUI(){
 function syncEnabled(){ return !!(SYNC.url && SYNC.key); }
 let syncDirty = new Set();
 let syncKnown = new Set();
+let palDirty = new Set();
+let palKnown = new Set();
+let palMissing = false;
+let palMissingAt = 0;
+const PAL_RETRY = 5 * 60 * 1000;   /* таблицы rb_pal нет — перепроверяем раз в 5 минут */
 let syncBusy = false;
 let syncLast = 0, syncErr = '';
 let syncTimer = null;
@@ -924,6 +932,12 @@ let syncTimer = null;
 function markDirty(id){
   if (!syncEnabled()) return;
   syncDirty.add(id);
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(runSync, 500);
+}
+function markPalDirty(id){
+  if (!syncEnabled()) return;
+  palDirty.add(id);
   clearTimeout(syncTimer);
   syncTimer = setTimeout(runSync, 500);
 }
@@ -955,6 +969,90 @@ function nextU(id){
   settings.uv[id] = u;
   saveSet();
   return u;
+}
+/* ---- палилки: общий список, у кого есть аккаунт проверить босса ----
+   Отдельная таблица rb_pal; та же модель «побеждает, кто поменял позже» (updated_at).
+   Уже сохранённые локально палилки уезжают на сервер при первом же обмене. */
+function nextPalU(id){
+  const seen = Math.max(
+    ((settings.palSeen || {})[id]) || 0,
+    ((settings.palUv || {})[id]) || 0,
+    ((settings.palDel || {})[id]) || 0
+  );
+  const u = Math.max(Date.now(), seen + 1);
+  settings.palSeen = settings.palSeen || {};
+  settings.palSeen[id] = u;
+  saveSet();
+  return u;
+}
+function palRowOf(id){
+  const who = pal[id];
+  if (who === undefined){
+    return { id, who: null, deleted: true, updated_at: (settings.palDel || {})[id] || Date.now() };
+  }
+  return { id, who, deleted: false, updated_at: (settings.palUv || {})[id] || Date.now() };
+}
+function applyRemotePalRows(rows){
+  if (!Array.isArray(rows)) return;
+  let changed = false, seenChanged = false;
+  rows.forEach(r=>{
+    if (!r || !r.id || !bossById(r.id)) return;
+    palKnown.add(r.id);
+    const remU = Number(r.updated_at) || 0;
+    settings.palSeen = settings.palSeen || {};
+    if (remU > (settings.palSeen[r.id] || 0)){ settings.palSeen[r.id] = remU; seenChanged = true; }
+    if (palDirty.has(r.id)) return;
+    const locU = (pal[r.id] !== undefined)
+      ? ((settings.palUv || {})[r.id] || 0)
+      : ((settings.palDel || {})[r.id] || 0);
+    if (remU <= locU) return;
+    if (r.deleted || !r.who){
+      if (pal[r.id] !== undefined){ delete pal[r.id]; changed = true; }
+      settings.palDel = settings.palDel || {};
+      settings.palDel[r.id] = remU;
+      saveSet();
+      return;
+    }
+    pal[r.id] = String(r.who);
+    changed = true;
+  });
+  if (seenChanged) saveSet();
+  if (changed){ savePal(); renderAll(); }
+}
+async function runPalSync(){
+  if (!syncEnabled()) return;
+  if (palMissing && Date.now() - palMissingAt < PAL_RETRY) return;
+  try {
+    const res = await syncReq('?select=id,who,deleted,updated_at', 'GET', undefined, undefined, SYNC.palTable);
+    applyRemotePalRows(await res.json());
+    /* Уже сохранённые локально палилки (которых сервер ещё не знает) уезжают сами. */
+    Object.keys(pal).forEach(id => { if (!palKnown.has(id)) palDirty.add(id); });
+    if (palDirty.size){
+      const ids = Array.from(palDirty);
+      palDirty.clear();
+      ids.forEach(id => {
+        if (pal[id] !== undefined){
+          settings.palUv = settings.palUv || {};
+          settings.palUv[id] = nextPalU(id);
+        } else if (!(settings.palDel || {})[id]){
+          settings.palDel = settings.palDel || {};
+          settings.palDel[id] = nextPalU(id);
+        }
+      });
+      const rows = ids.map(palRowOf);
+      try {
+        await syncReq('?on_conflict=id', 'POST', rows, 'resolution=merge-duplicates,return=minimal', SYNC.palTable);
+        ids.forEach(id => palKnown.add(id));
+        savePal(); saveSet();
+      } catch(e){
+        ids.forEach(id => palDirty.add(id));
+        throw e;
+      }
+    }
+    if (palMissing){ palMissing = false; }
+  } catch(e){
+    if (/нет таблицы/.test(e.message || '')){ palMissing = true; palMissingAt = Date.now(); }
+  }
 }
 function syncUrl(qs, table){ return SYNC.url.replace(/\/+$/,'') + '/rest/v1/' + (table || SYNC.table) + qs; }
 async function syncReq(qs, method, body, prefer, table){
@@ -1003,6 +1101,8 @@ async function runSync(){
         throw e;
       }
     }
+    /* Палилки синхронизируем отдельно: отсутствие rb_pal не должно ломать таймеры. */
+    await runPalSync();
     syncLast = Date.now(); syncErr = '';
   } catch(e){
     syncErr = (e && e.message) ? e.message : 'ошибка';
@@ -2092,6 +2192,7 @@ function onFilePicked(e){
         const s = state[id];
         if (s && typeof s === 'object'){ s.u = nextU(id); markDirty(id); }
       });
+      Object.keys(pal).forEach(id => markPalDirty(id));
       save(); savePal(); saveSet(); applySettingsToUI(); restoreMapView();
       if (settings.detail && bossById(settings.detail)) showDetail(settings.detail); else hideDetail();
       renderAll();

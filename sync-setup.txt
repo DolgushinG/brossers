@@ -4,7 +4,7 @@
 СОСТОЯНИЕ: всё настроено и работает.
   Сайт:    https://dolgushing.github.io/brossers/
   Репо:    https://github.com/DolgushinG/brossers
-  Supabase: https://zxvjorbsaucgijlealuu.supabase.co (таблица rb_kills)
+  Supabase: https://zxvjorbsaucgijlealuu.supabase.co (таблицы rb_kills, rb_log, rb_presence, rb_pal)
 Кнопка в тулбаре показывает «☁ общие · ЧЧ:ММ» — значит связь с сервером есть.
 Разделы ниже нужны только если придётся перенастраивать с нуля.
 
@@ -26,10 +26,11 @@
 
 Шаг 2. Таблицы
 --------------
-(rb_kills, rb_log и killed_at уже есть. Осталось создать rb_presence — блок «ТОЛЬКО ПРИСУТСТВИЕ»)
+(rb_kills, rb_log и killed_at уже есть. Осталось создать rb_presence и rb_pal —
+ блоки «ТОЛЬКО ПРИСУТСТВИЕ» и «ТОЛЬКО ПАЛИЛКИ»)
 1. В проекте слева открой: SQL Editor → New query.
 2. Если настраиваешь с нуля — вставь ВСЕ блоки ниже и нажми Run.
-   Если уже работаешь (твой случай) — вставь блок «ТОЛЬКО ПРИСУТСТВИЕ».
+   Если уже работаешь (твой случай) — вставь блоки «ТОЛЬКО ПРИСУТСТВИЕ» и «ТОЛЬКО ПАЛИЛКИ».
    Все блоки идемпотентны: повторный запуск безопасен, политики пересоздаются.
 
 -- ---------- начало SQL ----------
@@ -101,6 +102,27 @@ create policy "presence read"   on public.rb_presence for select using (true);
 create policy "presence insert" on public.rb_presence for insert with check (true);
 create policy "presence update" on public.rb_presence for update using (true) with check (true);
 -- ---------- конец SQL: ТОЛЬКО ПРИСУТСТВИЕ ----------
+
+-- ---------- начало SQL: ТОЛЬКО ПАЛИЛКИ ----------
+-- у кого есть палилка (аккаунт проверить босса): одна строка на босса.
+-- Побеждает тот, кто поменял позже (updated_at); удаление ставит deleted=true,
+-- чтобы старая копия у другого игрока не «воскресила» убранную палилку.
+create table if not exists public.rb_pal (
+  id         text primary key,   -- b.i босса
+  who        text,               -- имя/аккаунт, у кого есть палилка
+  deleted    boolean not null default false,
+  updated_at bigint  not null default 0
+);
+
+alter table public.rb_pal enable row level security;
+
+drop policy if exists "pal read"   on public.rb_pal;
+drop policy if exists "pal insert" on public.rb_pal;
+drop policy if exists "pal update" on public.rb_pal;
+create policy "pal read"   on public.rb_pal for select using (true);
+create policy "pal insert" on public.rb_pal for insert with check (true);
+create policy "pal update" on public.rb_pal for update using (true) with check (true);
+-- ---------- конец SQL: ТОЛЬКО ПАЛИЛКИ ----------
 
 Шаг 3. Ключи в index.html
 -------------------------
