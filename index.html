@@ -60,14 +60,14 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
 .main{display:flex;gap:12px;height:calc(100vh - 200px);min-height:460px}
 .map-col{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px}
 .list-col{flex:0 0 380px;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.log-col{flex:0 0 340px;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.log-col{flex:0 0 340px;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:visible}
 .log-col.is-hidden{display:none}
 .log-head{padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px;color:var(--dim);flex:0 0 auto;display:flex;align-items:center;gap:6px}
 .log-head .who{margin-left:auto;display:flex;align-items:center;gap:4px;min-width:0}
 .log-head .who b{color:var(--txt);font-weight:600;font-size:12px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .log-head button{padding:2px 6px;font-size:11px;background:transparent;color:var(--dim);border-color:transparent}
 .log-head button:hover{color:var(--txt);border-color:var(--line)}
-.log-scroll{flex:1 1 auto;overflow-y:auto;padding:6px 10px 10px}
+.log-scroll{flex:1 1 auto;overflow-y:auto;padding:6px 10px 10px;border-radius:0 0 11px 11px}
 .log-item{display:flex;gap:7px;padding:5px 0;border-bottom:1px solid rgba(46,55,68,.5);font-size:12px;line-height:1.35}
 .log-item:last-child{border-bottom:none}
 .log-item .lt{color:var(--dim2);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;flex:0 0 42px;padding-top:1px}
@@ -82,7 +82,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
 .presence{display:flex;align-items:center;gap:4px;font-size:11.5px;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--dim);cursor:pointer;background:transparent;margin-left:6px}
 .presence:hover{color:var(--txt);border-color:var(--accent)}
 .presence .dot-on{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 5px rgba(62,207,106,.8)}
-.presence-list{max-height:150px;overflow-y:auto;padding:6px 10px 8px;border-bottom:1px solid var(--line);background:rgba(77,163,255,.05)}
+.presence-list{position:relative;z-index:6;width:460px;max-width:calc(100vw - 28px);max-height:340px;overflow-y:auto;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);box-shadow:0 12px 32px rgba(0,0,0,.55)}
 .presence-list .prow{display:flex;gap:7px;align-items:center;font-size:12px;padding:3px 0}
 .presence-list .prow .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .presence-list .prow .pt{color:var(--dim2);font-size:11px;font-family:ui-monospace,Menlo,Consolas,monospace}
@@ -298,6 +298,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
   .main[data-mv="map"] .list-col,.main[data-mv="map"] .log-col,
   .main[data-mv="list"] .map-col,.main[data-mv="list"] .log-col,
   .main[data-mv="log"] .map-col,.main[data-mv="log"] .list-col{display:none}
+  .presence-list{position:static;z-index:auto;width:auto;max-width:none;max-height:150px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:rgba(77,163,255,.05);box-shadow:none;padding:6px 10px 8px}
 
   .map-stage{height:auto}
   .legend{gap:8px;font-size:11px;margin-top:-2px}
@@ -369,7 +370,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
     <span style="flex:1"></span>
     <button id="mobileCfg" class="ghost mobile-only" title="Настройки, уведомления, синхронизация">⚙</button>
   </header>
-  <div class="sub">Клик по точке — детали и «уже убит»; время смерти можно вписать вручную. У отмеченных боссов на карте виден таймер до респа.</div>
+  <div class="sub">Клик по точке — детали и кнопки «Убил» / «Сброс»; время смерти ставится автоматически. У отмеченных боссов на карте виден таймер до респа.</div>
 
   <div class="controls">
     <input type="search" id="q" placeholder="Поиск по имени или локации…" autocomplete="off">
@@ -435,7 +436,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
         <span><i class="dot" style="background:#b06bf0"></i>проверь</span>
         <span style="margin-left:auto"><button class="ghost" id="fitBtn">⟳ Весь мир</button></span>
       </div>
-      <div class="map-hint">Колесо мыши — масштаб · зажать и тянуть — перемещение · клик по точке — детали и «уже убит».</div>
+      <div class="map-hint">Колесо мыши — масштаб · зажать и тянуть — перемещение · клик по точке — «Убил» / «Сброс».</div>
     </div>
 
     <div class="list-col">
@@ -447,7 +448,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
           После убийства таймер идёт до минимума, затем «скоро респ», потом «зареспился».
           Если «зареспился» висит долго и никто не обновил отметку — босс помечается «проверь».
           Боссы с «фикс. респ» (Core, Orfen, Queen Ant) — респ вручную.
-          Кнопка «🕓 Убит в…» / «🕓 Время убийства» — вписать время смерти вручную (таймер пересчитается).
+          Кнопки простые: «🔪 Убил» — отметить убитым (время ставится сейчас), «↺ Сброс» — снять отметку.
           Фильтры, поиск, сортировка и положение карты запоминаются между запусками.
           Кнопка «☁» — общие таймеры для всех, кто открыл ссылку (настройка в sync-setup.txt).
           Слева — лог: кто и когда убил, проверил или сбросил. Своё имя — кнопка «✎».
@@ -1692,7 +1693,7 @@ function renderStatsRows(){
     })
     .sort((a,b)=> b.count - a.count || (bossById(a.id).n > bossById(b.id).n ? 1 : -1));
   if (!list.length){
-    box.innerHTML = `<div class="stats-empty">${q ? 'Ничего не найдено.' : 'История пуста: как только кто-то нажмёт «🔪 Уже убит», здесь появится запись.'}</div>`;
+    box.innerHTML = `<div class="stats-empty">${q ? 'Ничего не найдено.' : 'История пуста: как только кто-то нажмёт «🔪 Убил», здесь появится запись.'}</div>`;
     return;
   }
   if (!statsSel || !statsIndex.has(statsSel)) statsSel = list[0].id;
@@ -1712,7 +1713,7 @@ function renderStatsMain(){
   const st = statsSel ? statsIndex.get(statsSel) : null;
   if (!st){
     box.innerHTML = `<div class="stats-empty">${syncEnabled()
-      ? 'В истории пока нет убийств. Как только кто-то нажмёт «🔪 Уже убит», здесь появится запись.<br><br>Чем больше отметок, тем точнее паттерны: цикл, минимум, отклонение от паспорта.'
+      ? 'В истории пока нет убийств. Как только кто-то нажмёт «🔪 Убил», здесь появится запись.<br><br>Чем больше отметок, тем точнее паттерны: цикл, минимум, отклонение от паспорта.'
       : 'Статистика копится в общем журнале. Включи общие таймеры (кнопка «☁»), чтобы история собиралась на сервере.'}</div>`;
     return;
   }
@@ -1728,7 +1729,7 @@ function renderStatsMain(){
     + `<p><b>Медиана против паспорта</b> — насколько обычный цикл отличается от паспортной базы. <b>+</b> — цикл длиннее паспорта, <b>−</b> — короче, <b>0м</b> — совпадает.</p>`
     + `</div></details>`;
   html += `<div class="nums">`
-    + `<div class="num"><b>${st.count}</b><span>убийств в истории</span><span class="num-note">сколько раз нажимали «🔪 Уже убит»</span></div>`
+    + `<div class="num"><b>${st.count}</b><span>убийств в истории</span><span class="num-note">сколько раз нажимали «🔪 Убил»</span></div>`
     + `<div class="num"><b>${st.n}</b><span>интервалов</span><span class="num-note">отрезков между соседними убийствами</span></div>`
     + `<div class="num"><b>${st.median ? fmtDurShort(st.median) : '—'}</b><span>обычный цикл · медиана</span><span class="num-note">половина интервалов короче, половина длиннее</span></div>`
     + `<div class="num hl"><b>${st.best ? fmtDurShort(st.best) : '—'}</b><span>минимум · оценка респа</span><span class="num-note">самый короткий интервал — ближе всего к реальному респу</span></div>`
@@ -1948,7 +1949,7 @@ function cardHTML(b){
     chkLine = `<div class="chk">${ ch.length ? `✓ проверено <b>${ch.length}</b>× · ${ch.map(t=>fmtClock(t)).slice(-3).join(', ')}` : 'ещё не проверял'}</div>`;
     side = `<div class="side"><span class="time mono">убит ${fmtClock(s.k)}</span></div>`;
   }
-  const staleHint = stale ? `<div class="stale-hint">Босса нет? Вероятно, уже убили — жми «🔪 Уже убит (≈)».</div>` : '';
+  const staleHint = stale ? `<div class="stale-hint">Босса нет? Вероятно, уже убили — жми «🔪 Убил».</div>` : '';
   return `<div class="card ${meta.cls}" data-id="${b.i}">
     <div class="row1">${favBtn(b)}<span class="name">${esc(b.n)}</span><span class="badge ${meta.badge}">${meta.txt}</span>${ cardThumbHTML(b) }</div>
     <div class="loc">${esc(b.l||'')} · ур. ${b.lv}</div>
@@ -2080,7 +2081,7 @@ function detailHTML(b){
       ? `<div class="chk-list">${ch.slice().reverse().map(t=>`<div>✓ проверено ${fmtClock(t)}</div>`).join('')}</div>`
       : `<div class="chk">ещё не проверял</div>`;
   }
-  const staleHint = stale ? `<div class="stale-hint">Босса нет? Вероятно, уже убили — жми «🔪 Уже убит (≈)».</div>` : '';
+  const staleHint = stale ? `<div class="stale-hint">Босса нет? Вероятно, уже убили — жми «🔪 Убил».</div>` : '';
   return `<div class="row1">${favBtn(b)}<span class="name">${esc(b.n)}</span><span class="badge ${meta.badge}">${meta.txt}</span></div>
     ${ bossImgHTML(b) }
     <div class="loc">${esc(b.l||'')} · ур. ${b.lv}</div>
@@ -2095,22 +2096,8 @@ function detailHTML(b){
     <div class="actions">${ actionsHTML(b) }</div>`;
 }
 function actionsHTML(b){
-  const s = state[b.i];
-  const mode = b.f ? 'fixed' : 'killed';
-  const tTitle = b.f ? 'Вписать время респа вручную' : 'Вписать время убийства вручную (таймер пересчитается)';
-  const tLabel = b.f ? (s ? '🕓 Время' : '🕓 Задать респ') : (s ? '🕓 Время' : '🕓 Убит в…');
-  if (s){
-    const staleKill = (!b.f && isStale(s))
-      ? `<button class="primary" title="Босс уже убит, точное время неизвестно — отметка будет приблизительной (≈). Уточнить можно через «🕓 Время»." onclick="markKilled('${b.i}', true)">🔪 Уже убит (≈)</button>`
-      : '';
-    return staleKill
-      + `<button class="ghost" onclick="checkBoss('${b.i}')">✓ Проверил</button>`
-      + `<button class="ghost" title="${tTitle}" onclick="openTimeModal('${b.i}','${mode}')">${tLabel}</button>`
-      + `<button class="ghost" onclick="resetBoss('${b.i}')">↺ Сброс</button>`;
-  }
-  if (b.f) return `<button class="primary" title="${tTitle}" onclick="openTimeModal('${b.i}','fixed')">${tLabel}</button>`;
-  return `<button class="primary" title="Отметить босса уже убитым (убил не обязательно ты) — таймер респа пойдёт от текущего времени." onclick="markKilled('${b.i}')">🔪 Уже убит</button>`
-    + `<button class="ghost" title="${tTitle}" onclick="openTimeModal('${b.i}','killed')">${tLabel}</button>`;
+  return `<button class="primary" title="Отметить босса убитым — время ставится сейчас, таймер респа пойдёт сам." onclick="markKilled('${b.i}')">🔪 Убил</button>`
+    + `<button class="ghost" title="Сбросить отметку — босс живой / зареспился" onclick="resetBoss('${b.i}')">↺ Сброс</button>`;
 }
 
 /* ---------- actions ---------- */
