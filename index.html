@@ -28,7 +28,7 @@ body{
   touch-action:manipulation;
 }
 .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.wrap{max-width:1500px;margin:0 auto;padding:12px 14px 30px}
+.wrap{max-width:1920px;margin:0 auto;padding:12px 14px 30px}
 header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:2px}
 header.top h1{font-size:20px;margin:0;font-weight:700}
 header.top .dim{color:var(--dim);font-weight:500}
@@ -60,7 +60,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
 .main{display:flex;gap:12px;height:calc(100vh - 200px);min-height:460px}
 .map-col{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px}
 .list-col{flex:0 0 380px;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.log-col{flex:0 0 290px;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.log-col{flex:0 0 340px;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .log-col.is-hidden{display:none}
 .log-head{padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px;color:var(--dim);flex:0 0 auto;display:flex;align-items:center;gap:6px}
 .log-head .who{margin-left:auto;display:flex;align-items:center;gap:4px;min-width:0}
@@ -388,6 +388,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
       <option value="name">сорт: имя</option>
     </select>
     <label class="lv" style="gap:6px"><input type="checkbox" id="favOnly"> ⭐ избранные</label>
+    <label class="lv" style="gap:6px" title="Показать только боссов без палилки — чтобы видеть, кого ещё некому посмотреть"><input type="checkbox" id="noPal"> 👁 без палилок</label>
   </div>
 
   <div class="toolbar" id="toolbar">
@@ -870,6 +871,7 @@ let settings = Object.assign({ sound:true, preWarn:0, actor:'', logOn:true }, lo
 settings.ui = Object.assign({ q:'', lo:'', hi:'', charLv:'', spread:7, status:'all', sort:'level' }, settings.ui || {});
 settings.fav = settings.fav || [];
 settings.favOnly = settings.favOnly || false;
+settings.noPal = settings.noPal || false;
 let modalCtx = null;
 let currentDetailId = null;
 
@@ -1874,6 +1876,7 @@ function baseFiltered(){
   const sp = Math.max(0, parseInt($('spread').value,10) || 0);
   const st = $('status').value;
   const favOnly = $('favOnly') && $('favOnly').checked;
+  const noPal = $('noPal') && $('noPal').checked;
   return BOSSES.filter(b=>{
     if (q && !(b.n.toLowerCase().includes(q) || (b.l||'').toLowerCase().includes(q))) return false;
     if (!isNaN(lo) && b.lv < lo) return false;
@@ -1881,6 +1884,7 @@ function baseFiltered(){
     if (!isNaN(clv) && Math.abs(b.lv - clv) > sp) return false;
     if (st !== 'all' && statusOf(state[b.i]) !== st) return false;
     if (favOnly && !(settings.fav || []).includes(b.i)) return false;
+    if (noPal && !!pal[b.i]) return false;
     return true;
   });
 }
@@ -1916,7 +1920,11 @@ function renderList(){
   $('total').textContent = arr.length + ' из ' + BOSSES.length;
   $('listCount').textContent = arr.length ? `(${arr.length})` : '';
   const marked = Object.keys(state).length;
-  $('counts').textContent = marked ? `отмечено: ${marked}` : '';
+  const palCount = Object.keys(pal).filter(id => !!pal[id]).length;
+  const parts = [];
+  if (marked) parts.push(`отмечено: ${marked}`);
+  parts.push(`👁 палилок: ${palCount}`);
+  $('counts').textContent = parts.join(' · ');
   $('list').innerHTML = arr.map(cardHTML).join('');
 }
 function cardHTML(b){
@@ -2172,6 +2180,7 @@ function applySettingsToUI(){
   $('prewarn').value = settings.preWarn || 0;
   $('sound').textContent = settings.sound ? '🔊 Звук: вкл' : '🔇 Звук: выкл';
   $('favOnly').checked = !!settings.favOnly;
+  $('noPal').checked = !!settings.noPal;
   applyUIControls();
 }
 function onFilePicked(e){
@@ -2325,6 +2334,7 @@ function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&l
   $(id).addEventListener('change', ()=>{ renderAll(); persistUISoon(); });
 });
 $('favOnly').addEventListener('change', ()=>{ settings.favOnly = $('favOnly').checked; saveSet(); renderAll(); });
+$('noPal').addEventListener('change', ()=>{ settings.noPal = $('noPal').checked; saveSet(); renderAll(); });
 $('fitBtn').addEventListener('click', fitMap);
 $('prewarn').addEventListener('change', e=>{ settings.preWarn = Math.max(0, parseInt(e.target.value,10)||0); saveSet(); });
 $('prewarn').addEventListener('input', e=>{ settings.preWarn = Math.max(0, parseInt(e.target.value,10)||0); saveSet(); });
