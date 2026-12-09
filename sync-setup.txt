@@ -4,7 +4,7 @@
 СОСТОЯНИЕ: всё настроено и работает.
   Сайт:    https://dolgushing.github.io/brossers/
   Репо:    https://github.com/DolgushinG/brossers
-  Supabase: https://zxvjorbsaucgijlealuu.supabase.co (таблицы rb_kills, rb_log, rb_presence, rb_pal)
+  Supabase: https://zxvjorbsaucgijlealuu.supabase.co (таблицы rb_kills, rb_log, rb_presence, rb_pal, rb_users)
 Кнопка в тулбаре показывает «☁ общие · ЧЧ:ММ» — значит связь с сервером есть.
 Разделы ниже нужны только если придётся перенастраивать с нуля.
 
@@ -123,6 +123,50 @@ create policy "pal read"   on public.rb_pal for select using (true);
 create policy "pal insert" on public.rb_pal for insert with check (true);
 create policy "pal update" on public.rb_pal for update using (true) with check (true);
 -- ---------- конец SQL: ТОЛЬКО ПАЛИЛКИ ----------
+
+-- ---------- начало SQL: ВХОД (логин/пароль) ----------
+-- Проверка пароля на сервере (функция rb_login), пароль хранится только хэшем.
+-- Без этого блока вход на страницу покажет «Вход не настроен».
+create extension if not exists pgcrypto;
+
+create table if not exists public.rb_users (
+  username   text primary key,
+  pass_hash  text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.rb_users enable row level security;
+
+-- анонимам читать таблицу нельзя — иначе хэш (и сам вход) уедет в браузер
+revoke all on public.rb_users from anon, authenticated;
+
+-- пользователь shpana, pass_hash = sha256('shpana33')
+insert into public.rb_users (username, pass_hash)
+values ('shpana', 'c620f4ce0d3772c6d50bb662dbc8a824541b5048d36bcdd6d97cd1fd388d901f')
+on conflict (username) do update set pass_hash = excluded.pass_hash;
+
+create or replace function public.rb_login(u text, p text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  return exists (
+    select 1 from public.rb_users
+    where username = u
+      and pass_hash = encode(digest(p, 'sha256'), 'hex')
+  );
+end;
+$$;
+
+revoke all on function public.rb_login(text, text) from public;
+grant execute on function public.rb_login(text, text) to anon, authenticated;
+
+-- Сменить пароль: получи новый хэш (sha256 от нового пароля, например на
+-- https://emn178.github.io/online-tools/sha256.html) и выполни:
+--   update public.rb_users set pass_hash = 'НОВЫЙ_ХЭШ' where username = 'shpana';
+-- ---------- конец SQL: ВХОД (логин/пароль) ----------
 
 Шаг 3. Ключи в index.html
 -------------------------
