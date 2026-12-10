@@ -390,7 +390,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
     <span style="flex:1"></span>
     <button id="mobileCfg" class="ghost mobile-only" title="Настройки, уведомления, синхронизация">⚙</button>
   </header>
-  <div class="sub">Клик по точке — детали и кнопки «Убил» / «Сброс»; время смерти ставится автоматически. У отмеченных боссов на карте виден таймер до респа.</div>
+  <div class="sub">Клик по точке — детали и кнопки «Убил» / «🕓 Убит в…» / «Сброс»; время смерти можно вписать вручную, в том числе в будущем. У отмеченных боссов на карте виден таймер до респа.</div>
 
   <div class="controls">
     <input type="search" id="q" placeholder="Поиск по имени или локации…" autocomplete="off">
@@ -468,7 +468,7 @@ button.danger:hover{border-color:var(--red);color:var(--red)}
           После убийства таймер идёт до минимума, затем «скоро респ», потом «зареспился».
           Если «зареспился» висит долго и никто не обновил отметку — босс помечается «проверь».
           Боссы с «фикс. респ» (Core, Orfen, Queen Ant) — респ вручную.
-          Кнопки простые: «🔪 Убил» — отметить убитым (время ставится сейчас), «↺ Сброс» — снять отметку.
+          Кнопки: «🔪 Убил» — отметить убитым (время ставится сейчас), «🕓 Убит в…» — вписать время вручную (можно и в будущем), «↺ Сброс» — снять отметку.
           Фильтры, поиск, сортировка и положение карты запоминаются между запусками.
           Кнопка «☁» — общие таймеры для всех, кто открыл ссылку (настройка в sync-setup.txt).
           Слева — лог: кто и когда убил, проверил или сбросил. Своё имя — кнопка «✎».
@@ -2116,7 +2116,16 @@ function detailHTML(b){
     <div class="actions">${ actionsHTML(b) }</div>`;
 }
 function actionsHTML(b){
+  const s = state[b.i];
+  if (b.f){
+    const lbl = s ? '🕓 Время' : '🕓 Задать респ';
+    return `<button class="primary" title="Задать время респа вручную" onclick="openTimeModal('${b.i}','fixed')">${lbl}</button>`
+      + (s ? `<button class="ghost" title="Сбросить отметку — босс живой / зареспился" onclick="resetBoss('${b.i}')">↺ Сброс</button>` : '');
+  }
+  const tLabel = s ? '🕓 Время' : '🕓 Убит в…';
+  const tTitle = 'Вписать время убийства вручную (таймер респа пересчитается)';
   return `<button class="primary" title="Отметить босса убитым — время ставится сейчас, таймер респа пойдёт сам." onclick="markKilled('${b.i}')">🔪 Убил</button>`
+    + `<button class="ghost" title="${tTitle}" onclick="openTimeModal('${b.i}','killed')">${tLabel}</button>`
     + `<button class="ghost" title="Сбросить отметку — босс живой / зареспился" onclick="resetBoss('${b.i}')">↺ Сброс</button>`;
 }
 
@@ -2567,7 +2576,6 @@ $('modalOk').onclick = ()=>{
   const mid = modalCtx.id;
   if (!settings.actor) askActor();
   if (modalCtx.mode === 'killed'){
-    if (t > Date.now() + 60*1000){ alert('Время убийства не может быть в будущем.'); return; }
     state[mid] = freshState(mid, t, t + b.b*60000, t + (b.b + b.v)*60000, prev && prev.ch);
     logEvent('time', b, 'убит в ' + fmtClock(t), t);
   } else {
